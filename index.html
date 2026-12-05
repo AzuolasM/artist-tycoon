@@ -259,7 +259,7 @@ function catalogStreams(songs,day,listeners,capacity,random=Math.random){
  }
  if(!eligible.length||!weightTotal)return pool;
  const audience=Math.max(0,Number(listeners)||0);
- const target=Math.min(audience*.012,Math.max(0,capacity)*2.35*.12);
+ const target=Math.min(audience*.12,Math.max(0,capacity)*2.35*.40);
  const budget=Math.floor(target+random());
  if(!budget)return pool;
  // Systematic randomized allocation preserves the exact shared budget and gives even tiny tracks a chance.
