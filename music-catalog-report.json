@@ -1,0 +1,47 @@
+{
+  "status": "collected",
+  "trackCount": 346,
+  "artistCount": 117,
+  "missing": [
+    {
+      "artist": "squillo",
+      "missing": 2,
+      "reason": "fewer than three tracks"
+    },
+    {
+      "artist": "piemuo",
+      "missing": 3,
+      "reason": "fewer than three tracks"
+    },
+    {
+      "artist": "Bohemos Tarifas",
+      "missing": 3,
+      "reason": "fewer than three tracks"
+    },
+    {
+      "artist": "7Mall",
+      "missing": 3,
+      "reason": "fewer than three tracks"
+    },
+    {
+      "artist": "Len",
+      "missing": 3,
+      "reason": "ambiguous artist match"
+    },
+    {
+      "artist": "OG Version",
+      "missing": 2,
+      "reason": "fewer than three tracks"
+    },
+    {
+      "artist": "Kankan",
+      "missing": 3,
+      "reason": "ambiguous artist match"
+    },
+    {
+      "artist": "Free Finga",
+      "missing": 1,
+      "reason": "fewer than three tracks"
+    }
+  ]
+}
