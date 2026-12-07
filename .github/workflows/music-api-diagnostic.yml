@@ -1,0 +1,41 @@
+name: Music API diagnostic
+on:
+  push:
+    paths:
+      - '.github/workflows/music-api-diagnostic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check public API and audio response
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const html=fs.readFileSync('index.html','utf8');
+          const seeds=JSON.parse(html.match(/const IG_LINKED_SEEDS=(\[\[.*?\]\])\.map/)[1]);
+          const hosts=['https://api.audius.co/v1','https://discoveryprovider.audius.co/v1'];
+          const key=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,'');
+          const yes=v=>v===true||v==='true'||v===1;
+          const eligible=t=>yes(t?.is_streamable)&&yes(t?.user?.is_verified)&&!yes(t.is_stream_gated)&&!yes(t.is_unlisted)&&!yes(t.is_delete)&&!yes(t.is_paid)&&!yes(t.is_premium)&&(!t.stream_conditions||Object.keys(t.stream_conditions).length===0)&&!(t.allowed_api_keys?.length);
+          let host;
+          async function get(base,path,params={}) {
+            const url=new URL(base+path);url.search=new URLSearchParams({app_name:'ArtistTycoon',...params});
+            const r=await fetch(url,{signal:AbortSignal.timeout(6000)});
+            if(!r.ok)throw Error('HTTP '+r.status);
+            const j=await r.json();if(!Array.isArray(j.data))throw Error('Unexpected response shape');return j.data;
+          }
+          for(const h of hosts){try{let x=await get(h,'/tracks/search',{query:'music',limit:'3'});console.log('API_OK',h,'results',x.length,'sample',JSON.stringify(x.slice(0,1).map(t=>({id:t.id,title:t.title,is_streamable:t.is_streamable,stream_conditions:t.stream_conditions,is_verified:t.user?.is_verified,keys:Object.keys(t)}))));host=h;break}catch(e){console.log('API_ERROR',h,String(e),e.cause?.code||'')}}
+          if(!host){console.log('DIAGNOSTIC_RESULT: API_UNAVAILABLE');process.exit(0)}
+          const sample=seeds.filter((x,i)=>[0,26,28,53,64,80,90,103,114,119,120,121].includes(Math.floor(i/3))&&i%3===0);
+          async function probe(t){try{const url=new URL(host+'/tracks/'+encodeURIComponent(t.id)+'/stream');url.searchParams.set('app_name','ArtistTycoon');const r=await fetch(url,{headers:{Range:'bytes=0-511'},signal:AbortSignal.timeout(7000)});let type=r.headers.get('content-type')||'';let status=r.status;await r.body?.cancel();return {status,type,audio:r.ok&&(/^audio\//i.test(type)||type.includes('octet-stream'))}}catch(e){return {error:String(e),audio:false}}}
+          let matches=[],errors=0;
+          for(const [artist,title] of sample){try{let rows=await get(host,'/tracks/search',{query:artist+' '+title,limit:'20'});let exact=rows.filter(t=>key(t.user?.name)===key(artist)&&key(t.title)===key(title));let candidate=exact.find(eligible);let result=candidate?await probe(candidate):null;console.log('CATALOG',JSON.stringify({artist,title,results:rows.length,exact:exact.length,eligible:!!candidate,probe:result}));if(result?.audio)matches.push({artist,title,id:candidate.id})}catch(e){errors++;console.log('SEARCH_ERROR',artist,title,String(e))}}
+          console.log('CATALOG_VERIFIED',JSON.stringify(matches),'sampled',sample.length,'errors',errors);
+          try{const rows=await get(host,'/tracks/trending',{limit:'20'});for(const t of rows.filter(eligible).slice(0,3))console.log('CONTROL',JSON.stringify({artist:t.user.name,title:t.title,id:t.id,probe:await probe(t)}))}catch(e){console.log('CONTROL_ERROR',String(e))}
+          JS
